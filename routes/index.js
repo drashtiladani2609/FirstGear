@@ -7,6 +7,7 @@
 const express = require('express');
 const { getDb } = require('../db/database');
 const { formatINR } = require('../db/helpers');
+const { getPaymentRequirement } = require('../db/paymentRules');
 
 const router = express.Router();
 
@@ -214,13 +215,18 @@ router.get('/invoices', (req, res) => {
   res.json(rows.map((inv) => {
     const invoicePayments = byInvoice[inv.id] || [];
     const paid = invoicePayments.reduce((sum, payment) => sum + payment.amount_paise, 0);
-    const balance = inv.total_paise - paid;
+    const paymentRequirement = getPaymentRequirement(inv.total_paise, paid);
+    const balance = paymentRequirement.balance_paise;
     return {
       ...inv,
       total_inr: inv.total_paise / 100,
       total_formatted: formatINR(inv.total_paise),
       balance_paise: balance,
       balance_formatted: formatINR(balance),
+      payment_requirement: paymentRequirement,
+      minimum_payment_paise: paymentRequirement.minimum_payment_paise,
+      payment_rule: paymentRequirement.payment_rule,
+      fully_paid: paymentRequirement.fully_paid,
       payments: invoicePayments,
     };
   }));
