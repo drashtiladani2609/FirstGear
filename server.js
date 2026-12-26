@@ -16,6 +16,8 @@ const { initDb } = require('./db/database');
 const apiRouter = require('./routes');
 const dashboardRouter = require('./routes/dashboard');
 const phase3Router = require('./routes/phase3');
+const phase4Router = require('./routes/phase4');
+const phase5Router = require('./routes/phase5');
 
 const app = express();
 
@@ -29,6 +31,8 @@ app.use(express.static(path.join(__dirname, 'public')));
 app.use('/api', apiRouter);
 app.use('/api', dashboardRouter);
 app.use('/api', phase3Router);
+app.use('/api', phase4Router);
+app.use('/api', phase5Router);
 
 // Friendly 404 for unknown API paths.
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
