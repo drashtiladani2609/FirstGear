@@ -66,7 +66,7 @@ const STATUS_PILL = {
   Paid: 'pill-green', Active: 'pill-green', Enrolled: 'pill-green', Pass: 'pill-green',
   Passed: 'pill-green', Verified: 'pill-green', Resolved: 'pill-green', Converted: 'pill-green',
   Approved: 'pill-green', Traced: 'pill-green', Cash: 'pill-green',
-  Partial: 'pill-amber', Scheduled: 'pill-amber', Pending: 'pill-amber', Service: 'pill-amber',
+  Partial: 'pill-amber', Scheduled: 'pill-amber', Pending: 'pill-amber', Service: 'pill-amber', Open: 'pill-amber',
   'LL Issued': 'pill-amber', 'Test Booked': 'pill-amber', 'Trial Booked': 'pill-amber',
   New: 'pill-amber', Contacted: 'pill-amber', 'Docs Pending': 'pill-amber', 'LL Applied': 'pill-amber',
   Extra: 'pill-amber', Repair: 'pill-amber', Payment_Due: 'pill-amber',
@@ -225,7 +225,7 @@ async function loadEnquiriesLearners() {
 }
 
 // ===========================================================================
-// TAB 3 — 7 AM TIMETABLE
+// TAB 3 — TIMETABLE
 // ===========================================================================
 const state = { lessons: [], loaded: {}, options: null, optionsPromise: null };
 
@@ -342,9 +342,9 @@ async function loadFleet() {
   if (state.loaded.fleet) return;
   state.loaded.fleet = true;
   try {
-    const [vehicles, docs, licences, bookings] = await Promise.all([
+    const [vehicles, docs, licences, bookings, maintenance] = await Promise.all([
       api('/api/vehicles'), api('/api/vehicle-documents'),
-      api('/api/licence-records'), api('/api/rto-bookings'),
+      api('/api/licence-records'), api('/api/rto-bookings'), api('/api/maintenance-logs'),
     ]);
 
     $('#vehicle-count').textContent = `${vehicles.filter((v) => v.status === 'Active').length} in service`;
@@ -353,16 +353,31 @@ async function loadFleet() {
       { label: 'Type', key: 'vehicle_type' },
       { label: 'Dual control', render: (r) => (r.dual_control ? 'Yes' : 'No') },
       { label: 'Status', render: (r) => statusPill(r.status) },
-      { label: 'Action', render: (r) => (r.status === 'Breakdown'
-        ? `<button type="button" class="btn btn-small" data-recover-vehicle="${r.id}">Recover</button>` : '<span class="muted">—</span>') },
+      { label: 'Action', render: (r) => `<div class="row-actions">${r.status === 'Breakdown'
+        ? `<button type="button" class="btn btn-small" data-recover-vehicle="${r.id}">Recover</button>` : ''}
+        <button type="button" class="btn btn-small" data-crud-edit="vehicle:${r.id}">Edit</button>
+        <button type="button" class="btn btn-danger btn-small" data-crud-delete="vehicle:${r.id}">Delete</button></div>` },
     ], vehicles);
 
     $('#vehicle-docs').innerHTML = tableHtml([
       { label: 'Vehicle', key: 'vehicle_name' },
       { label: 'Document', render: (r) => statusPill(r.doc_type) },
       { label: 'Policy no.', key: 'policy_number' },
+      { label: 'Start', key: 'start_date' },
       { label: 'Expiry', key: 'expiry_date' },
-    ], docs);
+      { label: 'Action', render: (r) => `<div class="row-actions"><button type="button" class="btn btn-small" data-crud-edit="document:${r.id}">Edit</button><button type="button" class="btn btn-danger btn-small" data-crud-delete="document:${r.id}">Delete</button></div>` },
+    ], docs, 'No vehicle documents.');
+
+    $('#maintenance-table').innerHTML = tableHtml([
+      { label: 'Vehicle', key: 'vehicle_name' },
+      { label: 'Date', key: 'log_date' },
+      { label: 'Type', render: (r) => `${statusPill(r.log_type)}${r.description ? `<div class="sub">${esc(r.description)}</div>` : ''}` },
+      { label: 'Cost', render: (r) => inr(r.cost_paise) },
+      { label: 'Odometer', render: (r) => (r.odometer_km == null ? '—' : `${esc(r.odometer_km)} km`) },
+      { label: 'Next due', key: 'next_due_date' },
+      { label: 'Status', render: (r) => statusPill(r.resolved ? 'Resolved' : 'Open') },
+      { label: 'Action', render: (r) => `<div class="row-actions"><button type="button" class="btn btn-small" data-crud-edit="maintenance:${r.id}">Edit</button><button type="button" class="btn btn-danger btn-small" data-crud-delete="maintenance:${r.id}">Delete</button></div>` },
+    ], maintenance, 'No maintenance logs.');
 
     $('#licence-table').innerHTML = `
       <h3>Learner's licence status</h3>
@@ -413,8 +428,17 @@ async function loadBilling() {
       { label: 'RTO fee', render: (r) => (r.govt_rto_fee_paise ? inr(r.govt_rto_fee_paise) : '—') },
       { label: 'Extra lessons', render: (r) => (r.extra_lessons_fee_paise ? inr(r.extra_lessons_fee_paise) : '—') },
       { label: 'Total', render: (r) => `<strong>${inr(r.total_paise)}</strong>` },
+      {
+        label: 'Next payment',
+        render: (r) => (r.fully_paid ? '—' : `<strong>${inr(r.minimum_payment_paise)}</strong><div class="sub">${r.payment_rule === 'FULL_REMAINING_REQUIRED' ? 'Full remaining balance' : 'Minimum 50% of invoice total'}</div>`),
+      },
       { label: 'Status', render: (r) => statusPill(r.status) },
-      { label: 'Bill', render: (r) => `<a class="btn btn-small" href="/api/invoices/${r.id}/print" target="_blank" rel="noopener">Print</a>` },
+      {
+        label: 'Bill',
+        render: (r) => (r.status === 'Paid'
+          ? `<a class="btn btn-small" href="/api/invoices/${r.id}/print" target="_blank" rel="noopener">Print</a>`
+          : '<span class="muted">Paid invoices only</span>'),
+      },
     ], invoices);
 
     $('#payments-table').innerHTML = tableHtml([
