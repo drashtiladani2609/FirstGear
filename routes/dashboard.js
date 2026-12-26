@@ -6,8 +6,9 @@
 // dues, active learners, vehicles in service, plus the urgent fleet/RTO alerts.
 // ============================================================================
 const express = require('express');
+const config = require('../config');
 const { getDb } = require('../db/database');
-const { todayStr, addDaysStr, parseDate, formatINR } = require('../db/helpers');
+const { todayStr, addDaysStr, parseDate, formatINR, pad } = require('../db/helpers');
 
 const router = express.Router();
 
@@ -20,12 +21,34 @@ function daysBetween(fromDate, toDate) {
   return Math.round((parseDate(toDate) - parseDate(fromDate)) / DAY_MS);
 }
 
+// Lesson dates are stored as school-local calendar dates. The API server can
+// run in UTC, so use the configured India offset for lesson list/count filters.
+function schoolTodayStr() {
+  const schoolNow = new Date(Date.now() + config.SCHOOL_UTC_OFFSET_MINUTES * 60 * 1000);
+  return `${schoolNow.getUTCFullYear()}-${pad(schoolNow.getUTCMonth() + 1)}-${pad(schoolNow.getUTCDate())}`;
+}
+
+// Vehicle availability is based only on Active status. Insurance is reported
+// independently so an expired policy never hides an Active vehicle and a new
+// renewal is not masked by an older expired policy row.
+function getInsuranceValidity(rows, today) {
+  if (!rows.length) return { status: 'missing', expiry_date: null, start_date: null };
+  const valid = rows
+    .filter((row) => (!row.start_date || row.start_date <= today) && row.expiry_date >= today)
+    .sort((a, b) => b.expiry_date.localeCompare(a.expiry_date));
+  if (valid.length) return { ...valid[0], status: 'valid' };
+  const latest = [...rows].sort((a, b) => b.expiry_date.localeCompare(a.expiry_date))[0];
+  const status = latest.expiry_date < today ? 'expired' : 'not_started';
+  return { ...latest, status };
+}
+
 // Severity -> sort weight (lower shows first).
 const SEVERITY_RANK = { high: 0, medium: 1, low: 2, info: 3 };
 
 router.get('/dashboard', (req, res) => {
   const db = getDb();
   const today = todayStr();
+  const lessonToday = schoolTodayStr();
 
   // ------------------------------------------------------------------
   // KPI cards
@@ -48,17 +71,32 @@ router.get('/dashboard', (req, res) => {
     "SELECT COUNT(*) AS n FROM learners WHERE status = 'Enrolled'"
   ).get().n;
 
-  const vehiclesInService = db.prepare(
-    "SELECT COUNT(*) AS n FROM vehicles WHERE status = 'Active'"
-  ).get().n;
+  const activeVehicles = db.prepare(`
+    SELECT id, name, registration_no, vehicle_type, status, dual_control
+    FROM vehicles WHERE status = 'Active' ORDER BY name
+  `).all();
+  const insuranceByVehicle = new Map();
+  for (const document of db.prepare(`
+    SELECT vehicle_id, start_date, expiry_date, policy_number
+    FROM vehicle_documents WHERE doc_type = 'Insurance'
+  `).all()) {
+    if (!insuranceByVehicle.has(document.vehicle_id)) insuranceByVehicle.set(document.vehicle_id, []);
+    insuranceByVehicle.get(document.vehicle_id).push(document);
+  }
+  const availableVehicles = activeVehicles.map((vehicle) => ({
+    ...vehicle,
+    insurance: getInsuranceValidity(insuranceByVehicle.get(vehicle.id) || [], today),
+  }));
+  const availableValidInsurance = availableVehicles.filter((vehicle) => vehicle.insurance.status === 'valid').length;
+  const vehiclesInService = activeVehicles.length;
 
   const lessonsToday = db.prepare(
     "SELECT COUNT(*) AS n FROM lessons WHERE lesson_date = ? AND status <> 'Cancelled'"
-  ).get(today).n;
+  ).get(lessonToday).n;
 
   const lessonsNext7 = db.prepare(
     "SELECT COUNT(*) AS n FROM lessons WHERE lesson_date BETWEEN ? AND ? AND status <> 'Cancelled'"
-  ).get(today, addDaysStr(today, 7)).n;
+  ).get(lessonToday, addDaysStr(lessonToday, 7)).n;
 
   // ------------------------------------------------------------------
   // Urgent alerts (backend logic)
@@ -159,7 +197,7 @@ router.get('/dashboard', (req, res) => {
     JOIN courses c     ON c.id = ls.course_id
     WHERE ls.lesson_date = ? AND ls.status <> 'Cancelled'
     ORDER BY ls.start_time
-  `).all(today);
+  `).all(lessonToday);
 
   const recentEnquiries = db.prepare(`
     SELECT e.id, e.full_name, e.phone, e.source, e.status, e.created_at, c.name AS course_name
@@ -175,10 +213,13 @@ router.get('/dashboard', (req, res) => {
       pending_dues_formatted: formatINR(pendingDues),
       active_learners: activeLearners,
       vehicles_in_service: vehiclesInService,
+      available_vehicles: availableVehicles.length,
+      available_valid_insurance: availableValidInsurance,
       lessons_today: lessonsToday,
       lessons_next_7_days: lessonsNext7,
     },
     alerts,
+    available_vehicles: availableVehicles,
     today_lessons: todayLessons,
     recent_enquiries: recentEnquiries,
   });
