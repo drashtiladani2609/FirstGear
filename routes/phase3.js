@@ -14,6 +14,7 @@ const express = require('express');
 const config = require('../config');
 const { getDb } = require('../db/database');
 const { todayStr, parseDate, toMinutes, formatINR } = require('../db/helpers');
+const { assertVehicleDocumentsValid } = require('../db/vehicleCompliance');
 
 const router = express.Router();
 
@@ -456,6 +457,10 @@ router.post('/lessons', handle((req, res) => {
       'Vehicle', 'VEHICLE_OVERLAP');
     assertNoOverlap(db, 'learner_id', learnerId, lessonDate, startTime, endTime,
       'Learner', 'LEARNER_OVERLAP');
+
+    // A timetable slot is not enough: every required vehicle paper must cover
+    // the actual lesson date, including the expiry-date boundary.
+    assertVehicleDocumentsValid(db, vehicleId, lessonDate, 'lesson booking');
 
     const feePaise = lessonType === 'Extra' ? config.EXTRA_LESSON_FEE_PAISE : 0;
     const info = db.prepare(`
