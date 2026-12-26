@@ -7,6 +7,7 @@
 const express = require('express');
 const { initDb, getDb } = require('../db/database');
 const { formatINR, nowLocal } = require('../db/helpers');
+const { getPaymentRequirement } = require('../db/paymentRules');
 
 const router = express.Router();
 
@@ -55,7 +56,16 @@ router.get('/invoices/:id/print', handle((req, res) => {
   if (!invoice) fail(404, 'Invoice not found', 'INVOICE_NOT_FOUND');
   const payments = db.prepare('SELECT * FROM payments WHERE invoice_id = ? ORDER BY paid_at').all(invoiceId);
   const paid = payments.reduce((sum, payment) => sum + payment.amount_paise, 0);
-  const balance = invoice.total_paise - paid;
+  const requirement = getPaymentRequirement(invoice.total_paise, paid);
+  const balance = requirement.balance_paise;
+  if (!requirement.fully_paid) {
+    fail(
+      409,
+      `Bill can be printed only after full payment; ${formatINR(balance)} is still due`,
+      'FULL_PAYMENT_REQUIRED',
+      { balance_paise: balance, minimum_payment_paise: requirement.minimum_payment_paise },
+    );
+  }
 
   const paymentRows = payments.length
     ? payments.map((payment) => `<tr><td>${esc(payment.paid_at)}</td><td>${esc(payment.method)}</td><td>${money(payment.amount_paise)}</td><td>${esc(payment.note || '—')}</td></tr>`).join('')
