@@ -254,6 +254,22 @@ textarea { resize: vertical; }
 .btn-small { padding: 4px 8px; font-size: 12px; }
 .lesson-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
+/* ---------- Fleet, document, maintenance and fine editing ---------- */
+.crud-form { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 12px; }
+.crud-form > summary { cursor: pointer; font-weight: 700; color: var(--primary); }
+.crud-form form { margin-top: 14px; }
+.form-grid label select,
+.form-grid label input:not([type="checkbox"]) {
+  border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px;
+  font: inherit; font-size: 13px; background: #fff; color: var(--text);
+}
+.form-grid label.check { padding-top: 24px; }
+.row-actions { white-space: nowrap; }
+.row-actions .btn { margin: 2px; }
+.form-actions { gap: 8px; }
+.crud-cancel { display: none; }
+.crud-form.editing .crud-cancel { display: inline-block; }
+
 /* ---------- Responsive ---------- */
 @media (max-width: 860px) {
   .grid-2 { grid-template-columns: 1fr; }
