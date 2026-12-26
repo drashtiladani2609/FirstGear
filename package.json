@@ -1,11 +1,12 @@
 {
   "name": "firstgear-driving-school",
   "version": "1.0.0",
-  "description": "FirstGear Driving School Management System — Express + SQLite backend (Phase 1: schema, seed, server skeleton)",
+  "description": "FirstGear Driving School Management System — Express + SQLite (Phases 1–5)",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
+    "build": "node scripts/build-static.js",
     "reset": "node db/reset.js"
   },
   "engines": {
