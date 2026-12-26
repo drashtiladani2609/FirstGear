@@ -114,7 +114,7 @@
       </div>
     </section>
 
-    <!-- ======================= 7 AM Timetable ======================= -->
+    <!-- ======================= Timetable ======================= -->
     <section class="panel" id="panel-timetable">
       <div class="card">
         <div class="card-head">
@@ -170,10 +170,64 @@
           <span class="muted" id="vehicle-count"></span>
         </div>
         <div id="vehicles-table"></div>
+        <details class="crud-form" id="vehicle-crud-details">
+          <summary>Add vehicle</summary>
+          <form id="vehicle-crud-form" class="form-grid">
+            <input type="hidden" name="id" />
+            <label>Name <input type="text" name="name" required maxlength="120" /></label>
+            <label>Type
+              <select name="vehicle_type"><option value="Car">Car</option><option value="Scooter">Scooter</option></select>
+            </label>
+            <label>Registration no. <input type="text" name="registration_no" required maxlength="80" /></label>
+            <label>Status
+              <select name="status"><option>Active</option><option>Breakdown</option><option>Service</option><option>Retired</option></select>
+            </label>
+            <label class="check"><input type="checkbox" name="dual_control" checked /> Dual control</label>
+            <label>Assigned instructor
+              <select name="assigned_instructor_id" id="crud-vehicle-instructor"><option value="">Unassigned</option></select>
+            </label>
+            <div class="form-actions"><button class="btn btn-primary" type="submit">Save vehicle</button><button class="btn crud-cancel" type="button">Cancel</button></div>
+          </form>
+        </details>
       </div>
       <div class="card">
         <div class="card-head"><h2>Vehicle documents</h2></div>
         <div id="vehicle-docs"></div>
+        <details class="crud-form" id="document-crud-details">
+          <summary>Add or edit a vehicle document</summary>
+          <form id="document-crud-form" class="form-grid">
+            <input type="hidden" name="id" />
+            <label>Vehicle <select name="vehicle_id" id="crud-document-vehicle" required></select></label>
+            <label>Document type
+              <select name="doc_type"><option>Insurance</option><option>PUC</option><option>RC</option><option>Fitness</option></select>
+            </label>
+            <label>Policy number <input type="text" name="policy_number" maxlength="120" /></label>
+            <label>Start date <input type="date" name="start_date" /></label>
+            <label>Expiry date <input type="date" name="expiry_date" required /></label>
+            <div class="form-actions"><button class="btn btn-primary" type="submit">Save document</button><button class="btn crud-cancel" type="button">Cancel</button></div>
+          </form>
+        </details>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Maintenance logs</h2><span class="muted">Services, repairs and breakdown history</span></div>
+        <div id="maintenance-table"></div>
+        <details class="crud-form" id="maintenance-crud-details">
+          <summary>Add or edit a maintenance log</summary>
+          <form id="maintenance-crud-form" class="form-grid">
+            <input type="hidden" name="id" />
+            <label>Vehicle <select name="vehicle_id" id="crud-maintenance-vehicle" required></select></label>
+            <label>Log type
+              <select name="log_type"><option>Routine Service</option><option>Breakdown</option><option>Repair</option><option>Insurance Renewal</option><option>PUC</option><option>Tyre</option><option>Other</option></select>
+            </label>
+            <label>Log date <input type="date" name="log_date" required /></label>
+            <label>Cost (₹) <input type="number" name="cost_inr" min="0" step="0.01" /></label>
+            <label>Odometer (km) <input type="number" name="odometer_km" min="0" step="1" /></label>
+            <label>Next due date <input type="date" name="next_due_date" /></label>
+            <label class="check"><input type="checkbox" name="resolved" /> Resolved</label>
+            <label class="wide">Description <textarea name="description" rows="2"></textarea></label>
+            <div class="form-actions"><button class="btn btn-primary" type="submit">Save maintenance log</button><button class="btn crud-cancel" type="button">Cancel</button></div>
+          </form>
+        </details>
       </div>
       <div class="card">
         <div class="card-head"><h2>Breakdown recovery</h2><span class="muted">Automatic compatible-car reassignment</span></div>
@@ -186,6 +240,22 @@
       <div class="card">
         <div class="card-head"><h2>Traffic fines</h2><span class="muted">Trace to the driver by vehicle and time</span></div>
         <div id="traffic-fines"></div>
+        <details class="crud-form" id="fine-crud-details">
+          <summary>Add or edit a traffic fine</summary>
+          <form id="fine-crud-form" class="form-grid">
+            <input type="hidden" name="id" />
+            <label>Vehicle <select name="vehicle_id" id="crud-fine-vehicle" required></select></label>
+            <label>Violation date <input type="date" name="violation_date" required /></label>
+            <label>Violation time <input type="time" name="violation_time" required /></label>
+            <label>Reason <input type="text" name="reason" required maxlength="240" /></label>
+            <label>Amount (₹) <input type="number" name="amount_inr" min="0.01" step="0.01" required /></label>
+            <label>Status
+              <select name="status"><option>Unpaid</option><option>Traced</option><option>Paid</option></select>
+            </label>
+            <label class="check"><input type="checkbox" name="clear_match" /> Clear lesson match</label>
+            <div class="form-actions"><button class="btn btn-primary" type="submit">Save fine</button><button class="btn crud-cancel" type="button">Cancel</button></div>
+          </form>
+        </details>
       </div>
       <div class="card">
         <div class="card-head"><h2>RTO alerts</h2><span class="muted" id="rto-alert-count"></span></div>
@@ -198,7 +268,7 @@
           <label>Test-day car <select name="vehicle_id" id="rto-vehicle"></select></label>
           <label>Test date <input type="date" name="test_date" id="rto-test-date" required /></label>
           <label>Test time <input type="time" name="test_time" /></label>
-          <label>RTO office <input type="text" name="rto_office" placeholder="Shivajinagar RTO" /></label>
+          <label>RTO office <input type="text" name="rto_office" placeholder="Shivajinagar RTO" required maxlength="160" /></label>
           <div class="form-actions"><button class="btn btn-primary" type="submit">Book RTO test</button></div>
         </form>
       </div>
@@ -219,6 +289,7 @@
             <select name="method"><option>Cash</option><option>Card</option><option>UPI</option></select>
           </label>
           <label>Note <input type="text" name="note" /></label>
+          <p class="muted wide" id="payment-requirement">Choose an invoice to see the required payment.</p>
           <div class="form-actions"><button class="btn btn-primary" type="submit">Record payment</button></div>
         </form>
       </div>
@@ -251,5 +322,6 @@
 
   <script src="app.js"></script>
   <script src="phase45.js"></script>
+  <script src="crud.js"></script>
 </body>
 </html>
