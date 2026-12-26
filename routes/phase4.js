@@ -11,6 +11,12 @@ const { getDb } = require('../db/database');
 const {
   todayStr, parseDate, addDaysStr, addMonthsStr, nowLocal, toPaise, formatINR,
 } = require('../db/helpers');
+const {
+  getVehicleDocumentIssues, assertVehicleDocumentsValid, issueMessage,
+} = require('../db/vehicleCompliance');
+const {
+  FULL_REMAINING_REQUIRED, getPaymentRequirement,
+} = require('../db/paymentRules');
 
 const router = express.Router();
 
@@ -172,7 +178,13 @@ router.post('/vehicles/:id/breakdown', handle((req, res) => {
       `).all(vehicle.vehicle_type, vehicleId, vehicle.vehicle_type === 'Car' ? 1 : 0);
 
       let replacement = null;
+      let documentBlocked = false;
       for (const candidate of candidates) {
+        const paperIssues = getVehicleDocumentIssues(db, candidate.id, lesson.lesson_date);
+        if (paperIssues.length) {
+          documentBlocked = true;
+          continue;
+        }
         const conflict = db.prepare(`
           SELECT id FROM lessons
           WHERE vehicle_id = ? AND lesson_date = ?
@@ -183,7 +195,14 @@ router.post('/vehicles/:id/breakdown', handle((req, res) => {
         if (!conflict) { replacement = candidate; break; }
       }
       if (!replacement) {
-        fail(409, `No available replacement ${vehicle.vehicle_type} for lesson #${lesson.id}`, 'NO_REPLACEMENT_VEHICLE', { lesson_id: lesson.id });
+        fail(
+          409,
+          documentBlocked
+            ? `No replacement ${vehicle.vehicle_type} has valid papers and a free slot for lesson #${lesson.id}`
+            : `No available replacement ${vehicle.vehicle_type} for lesson #${lesson.id}`,
+          documentBlocked ? 'NO_COMPLIANT_REPLACEMENT_VEHICLE' : 'NO_REPLACEMENT_VEHICLE',
+          { lesson_id: lesson.id },
+        );
       }
 
       db.prepare('UPDATE lessons SET vehicle_id = ? WHERE id = ?').run(replacement.id, lesson.id);
@@ -323,6 +342,20 @@ router.get('/rto-alerts', handle((req, res) => {
     if (booking.days_until_test <= 7) {
       alerts.push({ type: 'rto_test', severity: booking.days_until_test <= 2 ? 'high' : 'info', title: `${booking.learner}'s RTO test is in ${booking.days_until_test} day(s)`, message: `${booking.test_date} ${booking.test_time || ''} · ${booking.vehicle_name || 'vehicle not assigned'}`.trim() });
     }
+    if (booking.vehicle_id) {
+      const paperIssues = getVehicleDocumentIssues(db, booking.vehicle_id, booking.test_date);
+      if (paperIssues.length) {
+        alerts.push({
+          type: 'vehicle_documents',
+          severity: 'high',
+          title: `${booking.vehicle_name} papers invalid for RTO booking #${booking.id}`,
+          message: `${booking.learner} · ${booking.test_date}: ${paperIssues.map(issueMessage).join('; ')}. Renew the papers or choose another vehicle.`,
+          booking_id: booking.id,
+          vehicle_id: booking.vehicle_id,
+          issues: paperIssues,
+        });
+      }
+    }
   }
 
   res.json({ today, alerts, learners, bookings });
@@ -339,6 +372,7 @@ router.post('/rto-bookings', handle((req, res) => {
     const learnerId = asId(body.learner_id, 'learner_id');
     const testDate = dateValue(body.test_date, 'test_date');
     const testTime = body.test_time ? timeValue(body.test_time, 'test_time') : null;
+    const rtoOffice = text(body.rto_office, 'rto_office');
     const learner = db.prepare('SELECT * FROM learners WHERE id = ?').get(learnerId);
     if (!learner) fail(404, 'Learner not found', 'LEARNER_NOT_FOUND');
     const licence = db.prepare('SELECT * FROM licence_records WHERE learner_id = ?').get(learnerId);
@@ -375,13 +409,15 @@ router.post('/rto-bookings', handle((req, res) => {
       if (bookingConflict) fail(409, `Vehicle already has RTO booking #${bookingConflict.id}`, 'RTO_VEHICLE_CONFLICT');
     }
 
+    assertVehicleDocumentsValid(db, vehicleId, testDate, 'RTO booking');
+
     const course = db.prepare('SELECT * FROM courses WHERE id = ?').get(learner.course_id);
     const attemptNo = db.prepare('SELECT COALESCE(MAX(attempt_no), 0) + 1 AS n FROM rto_test_bookings WHERE learner_id = ?').get(learnerId).n;
     const info = db.prepare(`
       INSERT INTO rto_test_bookings
         (learner_id, licence_record_id, test_date, test_time, rto_office, vehicle_id, attempt_no, govt_fee_paise)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `).run(learnerId, licence.id, testDate, testTime, optionalText(body.rto_office, 'rto_office'), vehicleId, attemptNo, course.govt_rto_fee_paise);
+    `).run(learnerId, licence.id, testDate, testTime, rtoOffice, vehicleId, attemptNo, course.govt_rto_fee_paise);
     db.prepare("UPDATE licence_records SET rto_status = 'Test Booked', updated_at = ? WHERE id = ?").run(nowLocal(), licence.id);
     const booking = getBooking(db, info.lastInsertRowid);
     const message = `RTO test booked for ${learner.full_name} on ${testDate}${testTime ? ` at ${testTime}` : ''}; attempt ${attemptNo}.`;
@@ -401,6 +437,8 @@ router.post('/rto-bookings/:id/result', handle((req, res) => {
     const booking = getBooking(db, bookingId);
     if (!booking) fail(404, 'RTO booking not found', 'RTO_BOOKING_NOT_FOUND');
     if (booking.result !== 'Pending') fail(409, `Booking is already ${booking.result}`, 'RTO_RESULT_ALREADY_RECORDED');
+    if (!booking.vehicle_id) fail(409, 'RTO booking has no vehicle assigned', 'RTO_VEHICLE_REQUIRED');
+    assertVehicleDocumentsValid(db, booking.vehicle_id, booking.test_date, 'RTO result');
     db.prepare('UPDATE rto_test_bookings SET result = ? WHERE id = ?').run(resultValue, bookingId);
     const licenceStatus = resultValue === 'Pass' ? 'Passed' : 'Failed';
     db.prepare('UPDATE licence_records SET rto_status = ?, updated_at = ? WHERE id = ?').run(licenceStatus, nowLocal(), booking.licence_record_id);
@@ -474,8 +512,9 @@ router.post('/lessons/:id/progress', handle((req, res) => {
 }));
 
 // ---------------------------------------------------------------------------
-// Payments: amount is converted to paise on the backend; invoice status is
-// recalculated from all payments and overpayment is rejected.
+// Payments: amount is converted to paise on the backend. The invoice-total
+// threshold rule is enforced here; invoice status is recalculated from all
+// payments and overpayment is rejected.
 // ---------------------------------------------------------------------------
 router.post('/payments', handle((req, res) => {
   const db = getDb();
@@ -495,9 +534,26 @@ router.post('/payments', handle((req, res) => {
     const invoice = getInvoice(db, invoiceId);
     if (!invoice) fail(404, 'Invoice not found', 'INVOICE_NOT_FOUND');
     const paid = db.prepare('SELECT COALESCE(SUM(amount_paise), 0) AS n FROM payments WHERE invoice_id = ?').get(invoiceId).n;
-    const balance = invoice.total_paise - paid;
+    const requirement = getPaymentRequirement(invoice.total_paise, paid);
+    const balance = requirement.balance_paise;
     if (amountPaise > balance) {
       fail(409, `Payment exceeds the outstanding balance of ${formatINR(balance)}`, 'PAYMENT_EXCEEDS_BALANCE', { balance_paise: balance });
+    }
+    if (requirement.payment_rule === FULL_REMAINING_REQUIRED && amountPaise !== balance) {
+      fail(
+        409,
+        `The outstanding balance is at most 50% of the invoice total; pay the full remaining ${formatINR(balance)}`,
+        'FULL_REMAINING_PAYMENT_REQUIRED',
+        { balance_paise: balance, minimum_payment_paise: requirement.minimum_payment_paise },
+      );
+    }
+    if (requirement.payment_rule !== FULL_REMAINING_REQUIRED && amountPaise < requirement.minimum_payment_paise) {
+      fail(
+        409,
+        `Partial payment must be at least ${formatINR(requirement.minimum_payment_paise)} (50% of the invoice total)`,
+        'MINIMUM_PAYMENT_REQUIRED',
+        { balance_paise: balance, minimum_payment_paise: requirement.minimum_payment_paise },
+      );
     }
     const info = db.prepare(`
       INSERT INTO payments (invoice_id, amount_paise, method, paid_at, note)
@@ -507,11 +563,13 @@ router.post('/payments', handle((req, res) => {
     const status = newPaid >= invoice.total_paise ? 'Paid' : 'Partial';
     db.prepare('UPDATE invoices SET status = ? WHERE id = ?').run(status, invoiceId);
     const payment = db.prepare('SELECT * FROM payments WHERE id = ?').get(info.lastInsertRowid);
+    const nextRequirement = getPaymentRequirement(invoice.total_paise, newPaid);
     return {
       payment,
       invoice: getInvoice(db, invoiceId),
-      balance_paise: invoice.total_paise - newPaid,
-      message: `${formatINR(amountPaise)} payment recorded via ${method}; ${formatINR(invoice.total_paise - newPaid)} remaining.`,
+      balance_paise: nextRequirement.balance_paise,
+      payment_requirement: nextRequirement,
+      message: `${formatINR(amountPaise)} payment recorded via ${method}; ${formatINR(nextRequirement.balance_paise)} remaining.`,
     };
   })();
   res.status(201).json({ id: result.payment.id, ...result });
