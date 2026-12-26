@@ -1,10 +1,10 @@
 // ============================================================================
-// FirstGear — Phase 2 frontend (vanilla JS only)
+// FirstGear — Phase 3 frontend (vanilla JS only)
 //
 // Responsibilities:
 //   1. fetch() JSON from the backend API
 //   2. render it into the DOM (tables, KPI cards, alerts)
-//   3. tab switching, the instructor drawer and inline toast notifications
+//   3. tab switching, the instructor drawer, Phase 3 forms/actions and toasts
 //
 // NO business logic lives here: every number/alert is computed by the backend
 // (see routes/dashboard.js) and simply displayed. The only JS-side helpers are
@@ -46,11 +46,20 @@ const formatDate = (s) => {
 };
 
 // fetch wrapper: always JSON, throws on non-2xx so callers can toast.
-async function api(path) {
-  const res = await fetch(path, { headers: { Accept: 'application/json' } });
-  if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText} — ${path}`);
-  return res.json();
+// POST bodies are raw form values; the backend remains responsible for rules.
+async function api(path, options = {}) {
+  const headers = { Accept: 'application/json', ...(options.headers || {}) };
+  if (options.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
+  const res = await fetch(path, { ...options, headers });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status} ${res.statusText} — ${path}`);
+  return data;
 }
+
+const post = (path, body = {}) => api(path, {
+  method: 'POST',
+  body: JSON.stringify(body),
+});
 
 // ------------------------------------------------------------- status pills
 const STATUS_PILL = {
@@ -180,6 +189,7 @@ async function loadOverview() {
 async function loadEnquiriesLearners() {
   if (state.loaded.enquiries) return;
   state.loaded.enquiries = true;
+  ensurePhase3Options().catch((e) => toast('Could not load form options: ' + e.message, 'error'));
   try {
     const [enquiries, learners] = await Promise.all([api('/api/enquiries'), api('/api/learners')]);
 
@@ -192,6 +202,9 @@ async function loadEnquiriesLearners() {
       { label: 'Pickup', render: (r) => (r.pickup_required ? 'Yes' : '—') },
       { label: 'Woman instructor', render: (r) => (r.woman_instructor_pref ? 'Yes' : '—') },
       { label: 'Status', render: (r) => statusPill(r.status) },
+      { label: 'Action', render: (r) => (r.status === 'Converted'
+        ? '<span class="muted">Linked</span>'
+        : `<button type="button" class="btn btn-primary btn-small" data-convert-enquiry="${r.id}">Convert</button>`) },
     ], enquiries, 'No enquiries yet.');
 
     $('#learner-count').textContent = `${learners.length} total`;
@@ -206,6 +219,7 @@ async function loadEnquiriesLearners() {
       { label: 'Status', render: (r) => statusPill(r.status) },
     ], learners, 'No learners yet.');
   } catch (e) {
+    state.loaded.enquiries = false;
     toast('Could not load enquiries/learners: ' + e.message, 'error');
   }
 }
@@ -213,7 +227,48 @@ async function loadEnquiriesLearners() {
 // ===========================================================================
 // TAB 3 — 7 AM TIMETABLE
 // ===========================================================================
-const state = { lessons: [], loaded: {} };
+const state = { lessons: [], loaded: {}, options: null, optionsPromise: null };
+
+// Phase 3 forms only collect raw values. These loaders populate dropdowns;
+// they do not calculate durations, fees, conflicts or cancellation rules.
+function fillSelect(selector, rows, label, placeholder) {
+  const select = $(selector);
+  if (!select) return;
+  select.innerHTML = `<option value="">${esc(placeholder)}</option>` + rows.map((row) =>
+    `<option value="${esc(row.id)}">${esc(label(row))}</option>`).join('');
+}
+
+async function ensurePhase3Options() {
+  if (state.options) return state.options;
+  if (!state.optionsPromise) {
+    state.optionsPromise = Promise.all([
+      api('/api/courses'), api('/api/learners'), api('/api/instructors'), api('/api/vehicles'),
+    ]).then(([courses, learners, instructors, vehicles]) => {
+      state.options = { courses, learners, instructors, vehicles };
+      fillSelect('#enquiry-course', courses, (c) => `${c.code} · ${c.name}`, 'Choose later');
+      fillSelect('#lesson-learner', learners,
+        (l) => `#${l.id} · ${l.full_name} · ${l.course_name} (${l.status})`, 'Choose learner');
+      fillSelect('#lesson-instructor', instructors,
+        (i) => `${i.name} · ${i.gender} · ${i.shift}`, 'Choose instructor');
+      fillSelect('#lesson-vehicle', vehicles,
+        (v) => `${v.name} · ${v.vehicle_type} · ${v.status}`, 'Choose vehicle');
+      if (!$('#lesson-date').value) $('#lesson-date').value = nextMondayStr();
+      return state.options;
+    }).catch((error) => {
+      state.optionsPromise = null;
+      throw error;
+    });
+  }
+  return state.optionsPromise;
+}
+
+function formBody(form) {
+  const data = Object.fromEntries(new FormData(form).entries());
+  ['pickup_required', 'woman_instructor_pref', 'has_learner_licence'].forEach((name) => {
+    if (form.elements[name]) data[name] = form.elements[name].checked ? 1 : 0;
+  });
+  return data;
+}
 
 function renderTimetable() {
   const filter = $('#timetable-date').value;
@@ -253,7 +308,11 @@ function renderTimetable() {
             · ${esc(l.lesson_type)}
           </div>
         </div>
-        ${statusPill(l.status)}
+        <div class="lesson-actions">
+          ${l.status === 'Scheduled'
+            ? `<button type="button" class="btn btn-danger btn-small" data-cancel-lesson="${l.id}">Cancel</button>` : ''}
+          ${statusPill(l.status)}
+        </div>
       </div>`;
   }
   $('#timetable').innerHTML = html;
@@ -262,11 +321,13 @@ function renderTimetable() {
 async function loadTimetable() {
   if (state.loaded.timetable) return;
   state.loaded.timetable = true;
+  ensurePhase3Options().catch((e) => toast('Could not load form options: ' + e.message, 'error'));
   try {
     state.lessons = await api('/api/lessons');
-    $('#timetable-date').value = nextMondayStr();
+    if (!$('#timetable-date').value) $('#timetable-date').value = nextMondayStr();
     renderTimetable();
   } catch (e) {
+    state.loaded.timetable = false;
     toast('Could not load timetable: ' + e.message, 'error');
   }
 }
@@ -439,6 +500,46 @@ document.addEventListener('DOMContentLoaded', () => {
   $('#timetable-today').addEventListener('click', () => { $('#timetable-date').value = todayStr(); renderTimetable(); });
   $('#timetable-clear').addEventListener('click', () => { $('#timetable-date').value = ''; renderTimetable(); });
 
+  // Phase 3: create an enquiry. The form sends raw values only.
+  $('#enquiry-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const button = form.querySelector('[type="submit"]');
+    button.disabled = true;
+    try {
+      const result = await post('/api/enquiries', formBody(form));
+      toast(result.message || 'Enquiry saved.', 'success');
+      form.reset();
+      state.loaded.enquiries = false;
+      await loadEnquiriesLearners();
+      loadOverview();
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  // Phase 3: book a lesson. End time and fee are returned by the backend.
+  $('#lesson-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const button = form.querySelector('[type="submit"]');
+    button.disabled = true;
+    try {
+      const result = await post('/api/lessons', formBody(form));
+      toast(result.message || 'Lesson booked.', 'success');
+      $('#timetable-date').value = form.elements.lesson_date.value;
+      state.loaded.timetable = false;
+      await loadTimetable();
+      loadOverview();
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      button.disabled = false;
+    }
+  });
+
   // Drawer close
   $('#drawerClose').addEventListener('click', closeDrawer);
   $('#drawerOverlay').addEventListener('click', closeDrawer);
@@ -448,6 +549,45 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-instructor]');
     if (btn) openInstructor(btn.dataset.instructor);
+  });
+
+  // Phase 3 delegated actions: convert an enquiry or cancel a lesson.
+  document.addEventListener('click', async (e) => {
+    const convertButton = e.target.closest('[data-convert-enquiry]');
+    if (convertButton) {
+      convertButton.disabled = true;
+      try {
+        const result = await post(`/api/enquiries/${convertButton.dataset.convertEnquiry}/convert`, {});
+        toast(result.message || 'Enquiry converted.', 'success');
+        state.loaded.enquiries = false;
+        state.options = null;
+        state.optionsPromise = null;
+        await loadEnquiriesLearners();
+        loadOverview();
+      } catch (err) {
+        toast(err.message, 'error');
+      } finally {
+        convertButton.disabled = false;
+      }
+    }
+
+    const cancelButton = e.target.closest('[data-cancel-lesson]');
+    if (cancelButton) {
+      cancelButton.disabled = true;
+      try {
+        const result = await post(`/api/lessons/${cancelButton.dataset.cancelLesson}/cancel`, {});
+        toast(result.message || 'Lesson cancelled.', 'success');
+        state.loaded.timetable = false;
+        state.loaded.enquiries = false;
+        await loadTimetable();
+        if ($('#panel-enquiries').classList.contains('is-active')) await loadEnquiriesLearners();
+        loadOverview();
+      } catch (err) {
+        toast(err.message, 'error');
+      } finally {
+        cancelButton.disabled = false;
+      }
+    }
   });
 
   // Initial load
