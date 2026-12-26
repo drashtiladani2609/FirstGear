@@ -310,7 +310,9 @@ function renderTimetable() {
         </div>
         <div class="lesson-actions">
           ${l.status === 'Scheduled'
-            ? `<button type="button" class="btn btn-danger btn-small" data-cancel-lesson="${l.id}">Cancel</button>` : ''}
+            ? `<button type="button" class="btn btn-small" data-complete-lesson="${l.id}">Complete</button><button type="button" class="btn btn-danger btn-small" data-cancel-lesson="${l.id}">Cancel</button>` : ''}
+          ${l.status === 'Completed'
+            ? `<button type="button" class="btn btn-small" data-progress-lesson="${l.id}">Progress</button>` : ''}
           ${statusPill(l.status)}
         </div>
       </div>`;
@@ -326,6 +328,7 @@ async function loadTimetable() {
     state.lessons = await api('/api/lessons');
     if (!$('#timetable-date').value) $('#timetable-date').value = nextMondayStr();
     renderTimetable();
+    if (typeof renderPhase45ProgressOptions === 'function') renderPhase45ProgressOptions();
   } catch (e) {
     state.loaded.timetable = false;
     toast('Could not load timetable: ' + e.message, 'error');
@@ -350,6 +353,8 @@ async function loadFleet() {
       { label: 'Type', key: 'vehicle_type' },
       { label: 'Dual control', render: (r) => (r.dual_control ? 'Yes' : 'No') },
       { label: 'Status', render: (r) => statusPill(r.status) },
+      { label: 'Action', render: (r) => (r.status === 'Breakdown'
+        ? `<button type="button" class="btn btn-small" data-recover-vehicle="${r.id}">Recover</button>` : '<span class="muted">—</span>') },
     ], vehicles);
 
     $('#vehicle-docs').innerHTML = tableHtml([
@@ -379,6 +384,9 @@ async function loadFleet() {
         { label: 'Vehicle', key: 'vehicle_name' },
         { label: 'Attempt', key: 'attempt_no' },
         { label: 'Result', render: (r) => statusPill(r.result) },
+        { label: 'Action', render: (r) => (r.result === 'Pending'
+          ? `<button type="button" class="btn btn-small" data-rto-result="${r.id}" data-result="Pass">Pass</button> <button type="button" class="btn btn-danger btn-small" data-rto-result="${r.id}" data-result="Fail">Fail</button>`
+          : '<span class="muted">Recorded</span>') },
       ], bookings, 'No test bookings.')}
     `;
   } catch (e) {
@@ -406,6 +414,7 @@ async function loadBilling() {
       { label: 'Extra lessons', render: (r) => (r.extra_lessons_fee_paise ? inr(r.extra_lessons_fee_paise) : '—') },
       { label: 'Total', render: (r) => `<strong>${inr(r.total_paise)}</strong>` },
       { label: 'Status', render: (r) => statusPill(r.status) },
+      { label: 'Bill', render: (r) => `<a class="btn btn-small" href="/api/invoices/${r.id}/print" target="_blank" rel="noopener">Print</a>` },
     ], invoices);
 
     $('#payments-table').innerHTML = tableHtml([
