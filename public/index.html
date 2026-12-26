@@ -64,6 +64,37 @@
     <section class="panel" id="panel-enquiries">
       <div class="card">
         <div class="card-head">
+          <h2>New enquiry</h2>
+          <span class="muted">Phase 3 · conversion reuses these details</span>
+        </div>
+        <form id="enquiry-form" class="form-grid">
+          <label>Full name <input type="text" name="full_name" required maxlength="120" /></label>
+          <label>Phone <input type="text" name="phone" required maxlength="30" /></label>
+          <label>Email <input type="email" name="email" /></label>
+          <label>Course
+            <select name="interested_course_id" id="enquiry-course"><option value="">Choose later</option></select>
+          </label>
+          <label>Vehicle interest
+            <select name="vehicle_interest">
+              <option value="">Not specified</option><option value="Car">Car</option><option value="Scooter">Scooter</option>
+            </select>
+          </label>
+          <label>Preferred time <input type="text" name="preferred_time" placeholder="Morning / Evening" /></label>
+          <label>Source
+            <select name="source">
+              <option>Walk-in</option><option>Call</option><option>WhatsApp</option><option>Website</option><option>Reference</option>
+            </select>
+          </label>
+          <label class="check"><input type="checkbox" name="has_learner_licence" /> Has learner licence</label>
+          <label class="check"><input type="checkbox" name="pickup_required" /> Home pickup</label>
+          <label>Pickup address <input type="text" name="pickup_address" /></label>
+          <label class="check"><input type="checkbox" name="woman_instructor_pref" /> Woman instructor preferred</label>
+          <label class="wide">Notes <textarea name="notes" rows="2"></textarea></label>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">Save enquiry</button></div>
+        </form>
+      </div>
+      <div class="card">
+        <div class="card-head">
           <h2>Enquiries</h2>
           <span class="muted" id="enq-count"></span>
         </div>
@@ -80,6 +111,25 @@
 
     <!-- ======================= 7 AM Timetable ======================= -->
     <section class="panel" id="panel-timetable">
+      <div class="card">
+        <div class="card-head">
+          <h2>Book a lesson</h2>
+          <span class="muted">Backend checks conflicts, shifts, leaves and preferences</span>
+        </div>
+        <form id="lesson-form" class="form-grid">
+          <label>Learner <select name="learner_id" id="lesson-learner" required></select></label>
+          <label>Instructor <select name="instructor_id" id="lesson-instructor" required></select></label>
+          <label>Vehicle <select name="vehicle_id" id="lesson-vehicle" required></select></label>
+          <label>Date <input type="date" name="lesson_date" id="lesson-date" required /></label>
+          <label>Start time <input type="time" name="start_time" id="lesson-start" value="07:00" required /></label>
+          <label>Lesson type
+            <select name="lesson_type"><option value="Course">Course</option><option value="Extra">Extra</option></select>
+          </label>
+          <label class="check"><input type="checkbox" name="pickup_required" /> Pickup required</label>
+          <label>Pickup address <input type="text" name="pickup_address" /></label>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">Book lesson</button></div>
+        </form>
+      </div>
       <div class="card">
         <div class="card-head">
           <h2>7 AM Timetable</h2>
@@ -142,5 +192,5 @@
   <div id="toasts" class="toasts" aria-live="polite"></div>
 
   <script src="app.js"></script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6fee968ad123c33',t:'MTc5ODI3NTgwMA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6fee968ad123c33',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</body>
 </html>
