@@ -1,9 +1,8 @@
 // ============================================================================
-// routes/index.js — Phase 1 read-only API (v2, 19 tables).
+// routes/index.js — read-only API (v2, 19 tables).
 //
-// These endpoints exist so you can VERIFY the reviewed schema + seed worked
-// before we build the UI in Phase 2. Every future phase adds its own route
-// file and mounts it here. Each handler is a thin wrapper over one SQL query.
+// These endpoints verify the reviewed schema + seed and power the read-only
+// screens. Phase 3 write APIs live separately in routes/phase3.js.
 // ============================================================================
 const express = require('express');
 const { getDb } = require('../db/database');
@@ -40,6 +39,31 @@ router.get('/courses', (req, res) => {
 
 router.get('/instructors', (req, res) => {
   res.json(getDb().prepare('SELECT * FROM instructors ORDER BY id').all());
+});
+
+// GET /api/instructors/:id — profile + their lessons + leaves.
+// Powers the mobile-friendly instructor drawer on the Timetable tab.
+router.get('/instructors/:id', (req, res) => {
+  const db = getDb();
+  const id = Number(req.params.id);
+  const instructor = db.prepare('SELECT * FROM instructors WHERE id = ?').get(id);
+  if (!instructor) return res.status(404).json({ error: 'Instructor not found' });
+
+  const lessons = db.prepare(`
+    SELECT ls.lesson_date, ls.start_time, ls.end_time, ls.status, ls.lesson_type,
+           l.full_name AS learner, v.name AS vehicle
+    FROM lessons ls
+    JOIN learners l ON l.id = ls.learner_id
+    JOIN vehicles v ON v.id = ls.vehicle_id
+    WHERE ls.instructor_id = ?
+    ORDER BY ls.lesson_date, ls.start_time
+  `).all(id);
+
+  const leaves = db.prepare(
+    'SELECT * FROM instructor_leaves WHERE instructor_id = ? ORDER BY start_date'
+  ).all(id);
+
+  res.json({ ...instructor, lessons, leaves });
 });
 
 router.get('/instructor-leaves', (req, res) => {
@@ -132,6 +156,7 @@ router.get('/lessons', (req, res) => {
   res.json(getDb().prepare(`
     SELECT ls.id, ls.lesson_date, ls.start_time, ls.end_time, ls.status, ls.lesson_type,
            ls.fee_paise, ls.chargeable, ls.pickup_required,
+           ls.learner_id, ls.instructor_id, ls.vehicle_id,
            l.full_name AS learner, i.name AS instructor, v.name AS vehicle, c.name AS course
     FROM lessons ls
     JOIN learners l    ON l.id = ls.learner_id
@@ -203,4 +228,3 @@ router.get('/notifications', (req, res) => {
 });
 
 module.exports = router;
-
