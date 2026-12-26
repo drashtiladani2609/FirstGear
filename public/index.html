@@ -3,33 +3,144 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>FirstGear — Phase 1 backend</title>
-  <!-- Phase 1 placeholder only. Phase 2 replaces this with the real 5-tab UI. -->
-  <style>
-    body { font-family: system-ui, sans-serif; background:#f8fafc; color:#0f172a;
-           display:flex; align-items:center; justify-content:center; min-height:100vh; margin:0; }
-    .card { background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:28px 32px;
-            max-width:560px; box-shadow:0 1px 3px rgba(15,23,42,.08); }
-    h1 { margin:0 0 6px; font-size:22px; }
-    p { color:#475569; line-height:1.55; }
-    code { background:#f1f5f9; padding:2px 6px; border-radius:5px; font-size:13px; }
-    a { color:#2563eb; }
-    ul { color:#475569; line-height:1.8; }
-  </style>
+  <title>FirstGear · Driving School Management</title>
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <div class="card">
-    <h1>FirstGear Driving School</h1>
-    <p><strong>Phase 1 complete.</strong> The Express + SQLite backend is running and seeded.
-       The 5-tab UI arrives in Phase 2.</p>
-    <p>Try the API:</p>
-    <ul>
-      <li><a href="/api/health">/api/health</a> — server + DB status</li>
-      <li><a href="/api/db-stats">/api/db-stats</a> — row counts per table</li>
-      <li><a href="/api/courses">/api/courses</a> · <a href="/api/lessons">/api/lessons</a> ·
-          <a href="/api/invoices">/api/invoices</a></li>
-    </ul>
-    <p>Reset the demo anytime with <code>npm run reset</code>.</p>
-  </div>
-</body>
+  <!-- ======================= Top bar + 5 tabs ======================= -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">FG</span>
+      <div class="brand-text">
+        <div class="brand-name">FirstGear</div>
+        <div class="brand-sub">Driving School · Pune</div>
+      </div>
+    </div>
+
+    <button id="navToggle" class="nav-toggle" aria-label="Toggle navigation">☰</button>
+
+    <nav id="tabs" class="tabs">
+      <button class="tab is-active" data-tab="overview">Overview</button>
+      <button class="tab" data-tab="enquiries">Enquiries &amp; Learners</button>
+      <button class="tab" data-tab="timetable">7 AM Timetable</button>
+      <button class="tab" data-tab="fleet">Fleet &amp; RTO</button>
+      <button class="tab" data-tab="billing">Billing</button>
+    </nav>
+  </header>
+
+  <main class="container">
+
+    <!-- ======================= Overview ======================= -->
+    <section class="panel is-active" id="panel-overview">
+      <div class="kpi-grid" id="kpis">
+        <div class="empty">Loading dashboard…</div>
+      </div>
+
+      <div class="grid grid-2">
+        <div class="card">
+          <div class="card-head">
+            <h2>Urgent alerts</h2>
+            <span class="muted" id="alert-count"></span>
+          </div>
+          <div id="alerts" class="alerts"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Today's lessons</h2>
+            <span class="muted" id="today-count"></span>
+          </div>
+          <div id="today-lessons"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>Recent enquiries</h2></div>
+        <div id="recent-enquiries"></div>
+      </div>
+    </section>
+
+    <!-- ======================= Enquiries & Learners ======================= -->
+    <section class="panel" id="panel-enquiries">
+      <div class="card">
+        <div class="card-head">
+          <h2>Enquiries</h2>
+          <span class="muted" id="enq-count"></span>
+        </div>
+        <div id="enquiries-table"></div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h2>Learners</h2>
+          <span class="muted" id="learner-count"></span>
+        </div>
+        <div id="learners-table"></div>
+      </div>
+    </section>
+
+    <!-- ======================= 7 AM Timetable ======================= -->
+    <section class="panel" id="panel-timetable">
+      <div class="card">
+        <div class="card-head">
+          <h2>7 AM Timetable</h2>
+          <div class="controls">
+            <input type="date" id="timetable-date" aria-label="Filter by date" />
+            <button class="btn" id="timetable-today" type="button">Today</button>
+            <button class="btn" id="timetable-clear" type="button">Next 7 days</button>
+          </div>
+        </div>
+        <div id="timetable"></div>
+      </div>
+    </section>
+
+    <!-- ======================= Fleet & RTO ======================= -->
+    <section class="panel" id="panel-fleet">
+      <div class="card">
+        <div class="card-head">
+          <h2>Fleet</h2>
+          <span class="muted" id="vehicle-count"></span>
+        </div>
+        <div id="vehicles-table"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Vehicle documents</h2></div>
+        <div id="vehicle-docs"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Licence &amp; RTO</h2></div>
+        <div id="licence-table"></div>
+      </div>
+    </section>
+
+    <!-- ======================= Billing ======================= -->
+    <section class="panel" id="panel-billing">
+      <div class="card">
+        <div class="card-head">
+          <h2>Invoices</h2>
+          <span class="muted" id="invoice-count"></span>
+        </div>
+        <div id="invoices-table"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Payments</h2></div>
+        <div id="payments-table"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ======================= Instructor drawer ======================= -->
+  <div class="drawer-overlay" id="drawerOverlay"></div>
+  <aside class="drawer" id="drawer" aria-hidden="true">
+    <div class="drawer-head">
+      <h2 id="drawer-title">Instructor</h2>
+      <button class="drawer-close" id="drawerClose" aria-label="Close">×</button>
+    </div>
+    <div id="drawer-body" class="drawer-body"></div>
+  </aside>
+
+  <!-- ======================= Toasts ======================= -->
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6fee968ad123c33',t:'MTc5ODI3NTgwMA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6fee968ad123c33',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
 </html>
