@@ -58,6 +58,11 @@
         <div class="card-head"><h2>Recent enquiries</h2></div>
         <div id="recent-enquiries"></div>
       </div>
+      <div class="card">
+        <div class="card-head"><h2>Demo controls</h2><span class="muted">Phase 5</span></div>
+        <p class="muted">Reset restores the original demo data. Invoice printing is available in Billing.</p>
+        <button class="btn btn-danger" id="reset-demo" type="button">Reset demo data</button>
+      </div>
     </section>
 
     <!-- ======================= Enquiries & Learners ======================= -->
@@ -132,6 +137,20 @@
       </div>
       <div class="card">
         <div class="card-head">
+          <h2>Lesson progress</h2>
+          <span class="muted">Complete a lesson before adding notes</span>
+        </div>
+        <form id="progress-form" class="form-grid">
+          <label class="wide">Completed lesson <select name="lesson_id" id="progress-lesson" required></select></label>
+          <label>Steering (1–5) <input type="number" name="steering_rating" min="1" max="5" step="1" /></label>
+          <label>Reverse parking (1–5) <input type="number" name="reverse_parking_rating" min="1" max="5" step="1" /></label>
+          <label>Hill start (1–5) <input type="number" name="hill_start_rating" min="1" max="5" step="1" /></label>
+          <label class="wide">Notes <textarea name="notes" rows="2"></textarea></label>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">Save progress</button></div>
+        </form>
+      </div>
+      <div class="card">
+        <div class="card-head">
           <h2>7 AM Timetable</h2>
           <div class="controls">
             <input type="date" id="timetable-date" aria-label="Filter by date" />
@@ -157,6 +176,33 @@
         <div id="vehicle-docs"></div>
       </div>
       <div class="card">
+        <div class="card-head"><h2>Breakdown recovery</h2><span class="muted">Automatic compatible-car reassignment</span></div>
+        <form id="breakdown-form" class="form-grid">
+          <label>Vehicle <select name="vehicle_id" id="breakdown-vehicle" required></select></label>
+          <label>Reason <input type="text" name="reason" required placeholder="Car 7 will not start" /></label>
+          <div class="form-actions"><button class="btn btn-danger" type="submit">Report breakdown &amp; reassign</button></div>
+        </form>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Traffic fines</h2><span class="muted">Trace to the driver by vehicle and time</span></div>
+        <div id="traffic-fines"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>RTO alerts</h2><span class="muted" id="rto-alert-count"></span></div>
+        <div id="rto-alerts"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>Book RTO test</h2><span class="muted">30-day wait and LL expiry checked on the server</span></div>
+        <form id="rto-booking-form" class="form-grid">
+          <label>Learner <select name="learner_id" id="rto-learner" required></select></label>
+          <label>Test-day car <select name="vehicle_id" id="rto-vehicle"></select></label>
+          <label>Test date <input type="date" name="test_date" id="rto-test-date" required /></label>
+          <label>Test time <input type="time" name="test_time" /></label>
+          <label>RTO office <input type="text" name="rto_office" placeholder="Shivajinagar RTO" /></label>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">Book RTO test</button></div>
+        </form>
+      </div>
+      <div class="card">
         <div class="card-head"><h2>Licence &amp; RTO</h2></div>
         <div id="licence-table"></div>
       </div>
@@ -164,6 +210,18 @@
 
     <!-- ======================= Billing ======================= -->
     <section class="panel" id="panel-billing">
+      <div class="card">
+        <div class="card-head"><h2>Add payment</h2><span class="muted">Backend validates the balance and recalculates invoice status</span></div>
+        <form id="payment-form" class="form-grid">
+          <label>Invoice <select name="invoice_id" id="payment-invoice" required></select></label>
+          <label>Amount (₹) <input type="number" name="amount_inr" min="0.01" step="0.01" required /></label>
+          <label>Method
+            <select name="method"><option>Cash</option><option>Card</option><option>UPI</option></select>
+          </label>
+          <label>Note <input type="text" name="note" /></label>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">Record payment</button></div>
+        </form>
+      </div>
       <div class="card">
         <div class="card-head">
           <h2>Invoices</h2>
@@ -192,5 +250,6 @@
   <div id="toasts" class="toasts" aria-live="polite"></div>
 
   <script src="app.js"></script>
+  <script src="phase45.js"></script>
 </body>
 </html>
