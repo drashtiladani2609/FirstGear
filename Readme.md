@@ -6,9 +6,14 @@ A lightweight web application for managing a driving school in Pune. It brings e
 
 - Enquiry capture and conversion into learner records
 - Course, instructor, vehicle, and licence management
+- Add, edit, and delete vehicles, vehicle documents, maintenance logs, and traffic fines
 - Backend-validated lesson booking and a three-hour cancellation rule
 - Vehicle breakdown reporting and lesson reassignment
 - Traffic-fine tracing and RTO test booking and results
+- Backend checks that required vehicle papers cover every lesson and RTO date
+- Compulsory RTO office selection and learner names in traffic-fine results
+- Invoice payment thresholds and bills printable only after full payment
+- Available Vehicles API data with separate insurance validity
 - Lesson completion and instructor progress notes
 - Invoice calculation, GST, payments, balances, and printable bills
 - Responsive interface built with HTML5, CSS, and vanilla JavaScript
@@ -43,20 +48,27 @@ firstgear/
 │   ├── schema.sql
 │   ├── seed.js
 │   ├── helpers.js
+│   ├── paymentRules.js
+│   ├── vehicleCompliance.js
 │   └── reset.js
 ├── routes/
 │   ├── index.js
 │   ├── dashboard.js
 │   ├── phase3.js
 │   ├── phase4.js
-│   └── phase5.js
+│   ├── phase5.js
+│   └── crud.js
 ├── public/
 │   ├── index.html
 │   ├── styles.css
 │   ├── app.js
-│   └── phase45.js
+│   ├── phase45.js
+│   └── crud.js
 ├── scripts/
 │   └── build-static.js
+├── tests/
+│   ├── vehicleCompliance.test.js
+│   └── paymentAndOverview.test.js
 └── data/
     └── firstgear.db
 ```
@@ -169,6 +181,7 @@ node -e "const db=require('better-sqlite3')('data/firstgear.db',{readonly:true})
 | `npm start` | Start the Express server |
 | `npm run dev` | Start with automatic file watching |
 | `npm run build` | Copy `public/` into `dist/` |
+| `npm test` | Run vehicle-paper, payment, RTO and dashboard regression tests |
 | `npm run reset` | Rebuild the sample database; erases current records |
 
 ## Main API groups
@@ -179,10 +192,21 @@ node -e "const db=require('better-sqlite3')('data/firstgear.db',{readonly:true})
 | Enquiries and learners | `GET/POST /api/enquiries`, `POST /api/enquiries/:id/convert` |
 | Lessons | `GET/POST /api/lessons`, `POST /api/lessons/:id/cancel` |
 | Fleet and RTO | `POST /api/vehicles/:id/breakdown`, `POST /api/vehicles/:id/recover`, `GET /api/rto-alerts` |
+| Fleet CRUD | `GET/POST /api/vehicles`, `PUT/DELETE /api/vehicles/:id`; equivalent routes for `/api/vehicle-documents`, `/api/maintenance-logs`, and `/api/traffic-fines` |
 | Progress and payments | `POST /api/lessons/:id/complete`, `POST /api/lessons/:id/progress`, `POST /api/payments` |
 | Bills | `GET /api/invoices`, `GET /api/invoices/:id/print` |
 
 Scheduling, overlap checks, fees, GST, cancellation rules, and RTO calculations are performed by backend route files. The browser only sends form values and displays API responses.
+
+Before a lesson or RTO booking is saved, Insurance, PUC, and RC must each cover the service date. Fitness is checked when a record exists but is not required for the demo fleet. Missing, expired, and not-yet-started papers return a `409` API error. Breakdown reassignment only chooses replacements with valid papers. Existing invalid upcoming RTO bookings are shown in RTO alerts; they are not deleted or changed automatically.
+
+### Payment and dashboard rules
+
+- For invoice total **T** and outstanding due **D**, when **D ≤ 50% of T** the full remaining **D** is required. When **D > 50% of T**, a partial payment is allowed only when the new payment is at least **50% of T**. Exactly 50% due therefore requires full settlement.
+- `GET /api/invoices/:id/print` returns `409 FULL_PAYMENT_REQUIRED` until payments cover the invoice total. The Billing UI also hides the Print link for unpaid or partially paid invoices.
+- RTO booking requires a non-empty `rto_office` in both the form and `POST /api/rto-bookings`.
+- Available Vehicles API data includes every Active vehicle, regardless of insurance status. Insurance validity is reported separately as valid, expired, not-yet-started, or missing; a valid renewal is preferred over an older expired policy row.
+- The Overview displays Today’s lessons. The Timetable retains its **Today** and **Next 7 days** controls.
 
 ## Data files
 
