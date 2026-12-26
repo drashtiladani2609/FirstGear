@@ -212,6 +212,48 @@ input[type="date"], input[type="text"], select {
 .toast.error { background: #b91c1c; }
 .toast.success { background: #15803d; }
 
+/* ---------- Phase 3 forms and actions ---------- */
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.form-grid label.wide, .form-grid .form-actions { grid-column: 1 / -1; }
+.form-grid input[type="text"], .form-grid input[type="email"],
+.form-grid input[type="date"], .form-grid input[type="time"],
+.form-grid select, .form-grid textarea { width: 100%; }
+.form-grid .check {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  font-weight: 400;
+}
+.form-grid .check input { width: auto; }
+.form-actions { display: flex; justify-content: flex-end; }
+input[type="time"], input[type="email"], textarea {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font: inherit;
+  font-size: 13px;
+  background: #fff;
+  color: var(--text);
+}
+textarea { resize: vertical; }
+.btn-danger { background: #b91c1c; border-color: #b91c1c; color: #fff; }
+.btn-danger:hover { background: #991b1b; }
+.btn-small { padding: 4px 8px; font-size: 12px; }
+.lesson-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
 /* ---------- Responsive ---------- */
 @media (max-width: 860px) {
   .grid-2 { grid-template-columns: 1fr; }
@@ -226,4 +268,8 @@ input[type="date"], input[type="text"], select {
   .tabs.open { display: flex; }
   .tab { text-align: left; }
   .container { padding: 14px; }
+}
+@media (max-width: 600px) {
+  .form-grid { grid-template-columns: 1fr; }
+  .form-grid label.wide, .form-grid .form-actions { grid-column: auto; }
 }
