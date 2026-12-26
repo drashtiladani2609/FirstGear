@@ -211,12 +211,19 @@ router.get('/invoices', (req, res) => {
   const payments = db.prepare('SELECT * FROM payments ORDER BY paid_at').all();
   const byInvoice = {};
   for (const p of payments) (byInvoice[p.invoice_id] ||= []).push(p);
-  res.json(rows.map((inv) => ({
-    ...inv,
-    total_inr: inv.total_paise / 100,
-    total_formatted: formatINR(inv.total_paise),
-    payments: byInvoice[inv.id] || [],
-  })));
+  res.json(rows.map((inv) => {
+    const invoicePayments = byInvoice[inv.id] || [];
+    const paid = invoicePayments.reduce((sum, payment) => sum + payment.amount_paise, 0);
+    const balance = inv.total_paise - paid;
+    return {
+      ...inv,
+      total_inr: inv.total_paise / 100,
+      total_formatted: formatINR(inv.total_paise),
+      balance_paise: balance,
+      balance_formatted: formatINR(balance),
+      payments: invoicePayments,
+    };
+  }));
 });
 
 router.get('/payments', (req, res) => {
