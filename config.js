@@ -25,6 +25,10 @@ module.exports = {
   LESSON_DAY_START: '06:00',    // lessons run 6 AM ...
   LESSON_DAY_END: '22:00',      // ... to 8 PM
 
+  // --- School-local time for Phase 3 cancellation calculations ---
+  // Pune/India does not observe daylight saving time: fixed UTC+05:30.
+  SCHOOL_UTC_OFFSET_MINUTES: 5 * 60 + 30,
+
   // --- Server ---
   PORT: process.env.PORT || 3000,
 };
