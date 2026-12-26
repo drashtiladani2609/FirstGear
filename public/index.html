@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>FirstGear — Phase 1 backend</title>
+  <!-- Phase 1 placeholder only. Phase 2 replaces this with the real 5-tab UI. -->
+  <style>
+    body { font-family: system-ui, sans-serif; background:#f8fafc; color:#0f172a;
+           display:flex; align-items:center; justify-content:center; min-height:100vh; margin:0; }
+    .card { background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:28px 32px;
+            max-width:560px; box-shadow:0 1px 3px rgba(15,23,42,.08); }
+    h1 { margin:0 0 6px; font-size:22px; }
+    p { color:#475569; line-height:1.55; }
+    code { background:#f1f5f9; padding:2px 6px; border-radius:5px; font-size:13px; }
+    a { color:#2563eb; }
+    ul { color:#475569; line-height:1.8; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>FirstGear Driving School</h1>
+    <p><strong>Phase 1 complete.</strong> The Express + SQLite backend is running and seeded.
+       The 5-tab UI arrives in Phase 2.</p>
+    <p>Try the API:</p>
+    <ul>
+      <li><a href="/api/health">/api/health</a> — server + DB status</li>
+      <li><a href="/api/db-stats">/api/db-stats</a> — row counts per table</li>
+      <li><a href="/api/courses">/api/courses</a> · <a href="/api/lessons">/api/lessons</a> ·
+          <a href="/api/invoices">/api/invoices</a></li>
+    </ul>
+    <p>Reset the demo anytime with <code>npm run reset</code>.</p>
+  </div>
+</body>
+</html>
