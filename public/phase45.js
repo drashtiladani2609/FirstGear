@@ -35,9 +35,10 @@ async function renderPhase45Fleet() {
     { label: 'Reason', key: 'reason' },
     { label: 'Amount', render: (row) => inr(row.amount_paise) },
     { label: 'Status', render: (row) => statusPill(row.status) },
-    { label: 'Action', render: (row) => (row.status === 'Unpaid'
+    { label: 'Trace', render: (row) => (row.status === 'Unpaid'
       ? `<button type="button" class="btn btn-small" data-trace-fine="${row.id}">Trace</button>`
-      : `<span class="muted">Lesson #${esc(row.matched_lesson_id || '—')}</span>`) },
+      : `<span>${esc(row.traced_learner || 'Not traced')}</span>`) },
+    { label: 'Action', render: (row) => `<div class="row-actions"><button type="button" class="btn btn-small" data-crud-edit="fine:${row.id}">Edit</button><button type="button" class="btn btn-danger btn-small" data-crud-delete="fine:${row.id}">Delete</button></div>` },
   ], fines, 'No traffic fines.');
 
   $('#rto-alert-count').textContent = rto.alerts.length ? `${rto.alerts.length} active` : '';
@@ -49,10 +50,32 @@ async function renderPhase45Fleet() {
     : '<div class="empty">No RTO alerts.</div>';
 }
 
+function updatePaymentRequirement() {
+  const select = $('#payment-invoice');
+  const invoice = (state.paymentInvoices || []).find((row) => String(row.id) === select.value);
+  const hint = $('#payment-requirement');
+  const amount = $('#payment-form').elements.amount_inr;
+  if (!invoice || !invoice.payment_requirement) {
+    hint.textContent = 'Choose an invoice to see the required payment.';
+    amount.min = '0.01';
+    amount.value = '';
+    return;
+  }
+  const requirement = invoice.payment_requirement;
+  const minimumInr = (requirement.minimum_payment_paise / 100).toFixed(2);
+  amount.min = minimumInr;
+  amount.value = minimumInr;
+  hint.textContent = requirement.payment_rule === 'FULL_REMAINING_REQUIRED'
+    ? `Outstanding is 50% or less of the invoice total. Pay the full remaining ${invoice.balance_formatted}.`
+    : `Partial payment is allowed from ${inr(requirement.minimum_payment_paise)} (50% of the invoice total); ${invoice.balance_formatted} is outstanding.`;
+}
+
 async function renderPhase45Billing() {
   const invoices = await api('/api/invoices');
-  fillSelect('#payment-invoice', invoices.filter((invoice) => invoice.balance_paise > 0),
+  state.paymentInvoices = invoices.filter((invoice) => invoice.balance_paise > 0);
+  fillSelect('#payment-invoice', state.paymentInvoices,
     (invoice) => `#${invoice.id} · ${invoice.learner} · ${invoice.balance_formatted} left`, 'Choose invoice');
+  updatePaymentRequirement();
 }
 
 async function refreshPhase45Fleet() {
@@ -134,6 +157,8 @@ document.addEventListener('DOMContentLoaded', () => {
       form.reset();
     });
   });
+
+  $('#payment-invoice').addEventListener('change', updatePaymentRequirement);
 
   $('#payment-form').addEventListener('submit', (event) => {
     event.preventDefault();
