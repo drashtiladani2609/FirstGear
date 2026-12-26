@@ -18,6 +18,7 @@ const dashboardRouter = require('./routes/dashboard');
 const phase3Router = require('./routes/phase3');
 const phase4Router = require('./routes/phase4');
 const phase5Router = require('./routes/phase5');
+const crudRouter = require('./routes/crud');
 
 const app = express();
 
@@ -33,6 +34,7 @@ app.use('/api', dashboardRouter);
 app.use('/api', phase3Router);
 app.use('/api', phase4Router);
 app.use('/api', phase5Router);
+app.use('/api', crudRouter);
 
 // Friendly 404 for unknown API paths.
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
@@ -50,9 +52,15 @@ app.use((err, req, res, next) => {
   });
 });
 
-// Initialise SQLite (creates + seeds on first run) before accepting traffic.
-initDb();
+// Local `node server.js` initialises SQLite before accepting traffic. Vercel
+// imports this file as an Express function instead; its routes initialise the
+// temporary database lazily on the first API request.
+if (require.main === module) {
+  initDb();
+  app.listen(config.PORT, '0.0.0.0', () => {
+    console.log(`FirstGear server running: http://localhost:${config.PORT}`);
+  });
+}
 
-app.listen(config.PORT, '0.0.0.0', () => {
-  console.log(`FirstGear server running: http://localhost:${config.PORT}`);
-});
+// Vercel's Express integration detects and uses this export.
+module.exports = app;
