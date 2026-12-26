@@ -14,6 +14,7 @@ const express = require('express');
 const config = require('./config');
 const { initDb } = require('./db/database');
 const apiRouter = require('./routes');
+const dashboardRouter = require('./routes/dashboard');
 
 const app = express();
 
@@ -25,6 +26,7 @@ app.use(express.static(path.join(__dirname, 'public')));
 
 // All API routes are mounted under /api.
 app.use('/api', apiRouter);
+app.use('/api', dashboardRouter);
 
 // Friendly 404 for unknown API paths.
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
