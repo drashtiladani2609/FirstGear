@@ -23,6 +23,13 @@ let db = null;
 function initDb({ force = false } = {}) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
 
+  // A forced reset can be requested by the running API. Close the old
+  // connection before removing its database and WAL sidecar files.
+  if (db) {
+    db.close();
+    db = null;
+  }
+
   // `force` is used by `npm run reset` to rebuild the demo from scratch.
   if (force) {
     for (const suffix of ['', '-wal', '-shm']) {
