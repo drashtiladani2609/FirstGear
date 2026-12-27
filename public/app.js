@@ -187,6 +187,7 @@ async function loadOverview() {
 // TAB 2 — ENQUIRIES & LEARNERS
 // ===========================================================================
 async function loadEnquiriesLearners() {
+  if (state.loaded.enquiries) return;
   state.loaded.enquiries = true;
   ensurePhase3Options().catch((e) => toast('Could not load form options: ' + e.message, 'error'));
   try {
@@ -215,7 +216,6 @@ async function loadEnquiriesLearners() {
       { label: 'Instructor', render: (r) => (r.instructor_name
         ? `<button class="link" data-instructor="${r.assigned_instructor_id}">${esc(r.instructor_name)}</button>` : '—') },
       { label: 'Vehicle', render: (r) => esc(r.vehicle_name || '—') },
-      { label: 'Review', render: (r) => (r.review ? `★ ${r.review.toFixed(1)} / 5` : '—') },
       { label: 'Status', render: (r) => statusPill(r.status) },
     ], learners, 'No learners yet.');
   } catch (e) {
