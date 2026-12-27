@@ -17,6 +17,7 @@ const {
 const {
   FULL_REMAINING_REQUIRED, getPaymentRequirement,
 } = require('../db/paymentRules');
+const { createInvoice } = require('../db/billing');
 
 const router = express.Router();
 
@@ -467,9 +468,21 @@ router.post('/lessons/:id/complete', handle((req, res) => {
     const lesson = getLesson(db, lessonId);
     if (!lesson) fail(404, 'Lesson not found', 'LESSON_NOT_FOUND');
     if (lesson.status !== 'Scheduled') fail(409, `Only a Scheduled lesson can be completed; it is ${lesson.status}`, 'LESSON_NOT_COMPLETABLE');
+    // Lesson times are India time (UTC+05:30).
+    const startsAt = Date.parse(`${lesson.lesson_date}T${lesson.start_time}:00Z`)
+      - config.SCHOOL_UTC_OFFSET_MINUTES * 60000;
+    if (startsAt > Date.now()) fail(409, 'This lesson has not started yet', 'LESSON_NOT_STARTED');
+
     db.prepare("UPDATE lessons SET status = 'Completed' WHERE id = ?").run(lessonId);
-    if (lesson.lesson_type !== 'Extra') {
-      db.prepare(`UPDATE learners SET lessons_remaining = CASE WHEN lessons_remaining > 0 THEN lessons_remaining - 1 ELSE 0 END WHERE id = ?`).run(lesson.learner_id);
+    if (lesson.lesson_type === 'Extra') {
+      createInvoice(db, { learnerId: lesson.learner_id, courseId: lesson.course_id, extraPaise: lesson.fee_paise });
+    } else {
+      db.prepare(`
+        UPDATE learners
+        SET lessons_completed = lessons_completed + 1,
+            lessons_remaining = MAX(lessons_remaining - 1, 0)
+        WHERE id = ?
+      `).run(lesson.learner_id);
     }
     return {
       lesson: getLesson(db, lessonId),

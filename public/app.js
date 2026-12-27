@@ -248,7 +248,7 @@ async function ensurePhase3Options() {
       fillSelect('#enquiry-course', courses, (c) => `${c.code} · ${c.name}`, 'Choose later');
       fillSelect('#lesson-learner', learners,
         (l) => `#${l.id} · ${l.full_name} · ${l.course_name} (${l.status})`, 'Choose learner');
-      fillSelect('#lesson-instructor', instructors,
+      fillSelect('#lesson-instructor', instructors.filter((i) => i.active),
         (i) => `${i.name} · ${i.gender} · ${i.shift}`, 'Choose instructor');
       fillSelect('#lesson-vehicle', vehicles,
         (v) => `${v.name} · ${v.vehicle_type} · ${v.status}`, 'Choose vehicle');
@@ -588,20 +588,8 @@ document.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('click', async (e) => {
     const convertButton = e.target.closest('[data-convert-enquiry]');
     if (convertButton) {
-      convertButton.disabled = true;
-      try {
-        const result = await post(`/api/enquiries/${convertButton.dataset.convertEnquiry}/convert`, {});
-        toast(result.message || 'Enquiry converted.', 'success');
-        state.loaded.enquiries = false;
-        state.options = null;
-        state.optionsPromise = null;
-        await loadEnquiriesLearners();
-        loadOverview();
-      } catch (err) {
-        toast(err.message, 'error');
-      } finally {
-        convertButton.disabled = false;
-      }
+      openConvert(convertButton.dataset.convertEnquiry)
+        .catch((err) => toast(err.message, 'error'));
     }
 
     const cancelButton = e.target.closest('[data-cancel-lesson]');

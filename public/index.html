@@ -25,6 +25,7 @@
       <button class="tab" data-tab="timetable">Timetable</button>
       <button class="tab" data-tab="fleet">Fleet &amp; RTO</button>
       <button class="tab" data-tab="billing">Billing</button>
+      <button class="tab" data-tab="records">Staff &amp; Records</button>
     </nav>
   </header>
 
@@ -96,6 +97,17 @@
           <label class="check"><input type="checkbox" name="woman_instructor_pref" /> Woman instructor preferred</label>
           <label class="wide">Notes <textarea name="notes" rows="2"></textarea></label>
           <div class="form-actions"><button class="btn btn-primary" type="submit">Save enquiry</button></div>
+        </form>
+      </div>
+      <div class="card" id="convert-card" hidden>
+        <div class="card-head"><h2 id="convert-title">Convert enquiry</h2></div>
+        <form id="convert-form" class="form-grid">
+          <label>Course <select name="course_id" id="convert-course" required></select></label>
+          <label>Instructor <select name="assigned_instructor_id" id="convert-instructor"></select></label>
+          <label>Vehicle <select name="assigned_vehicle_id" id="convert-vehicle"></select></label>
+          <label>Date of birth <input type="date" name="date_of_birth" /></label>
+          <label class="wide">Address <input type="text" name="address" /></label>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">Convert to learner</button><button class="btn" type="button" id="convert-cancel">Cancel</button></div>
         </form>
       </div>
       <div class="card">
@@ -305,6 +317,24 @@
         <div id="payments-table"></div>
       </div>
     </section>
+
+    <!-- ======================= Staff & Records ======================= -->
+    <section class="panel" id="panel-records">
+      <div class="card">
+        <div class="card-head"><h2>Learner's licence</h2><span class="muted">Needed before an RTO test</span></div>
+        <form id="licence-form" class="form-grid">
+          <label>Learner <select name="learner_id" id="licence-learner" required></select></label>
+          <label>LL number <input type="text" name="ll_number" required /></label>
+          <label>Issue date <input type="date" name="ll_issue_date" required /></label>
+          <div class="form-actions"><button class="btn btn-primary" type="submit">Save licence</button></div>
+        </form>
+      </div>
+      <div id="records-sections"></div>
+      <div class="card">
+        <div class="card-head"><h2>Notifications</h2><span class="muted">In-app only, no SMS</span></div>
+        <div id="notifications-table"></div>
+      </div>
+    </section>
   </main>
 
   <!-- ======================= Instructor drawer ======================= -->
@@ -323,5 +353,6 @@
   <script src="app.js"></script>
   <script src="phase45.js"></script>
   <script src="crud.js"></script>
+  <script src="extra.js"></script>
 </body>
 </html>

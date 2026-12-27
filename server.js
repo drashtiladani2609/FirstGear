@@ -19,11 +19,21 @@ const phase3Router = require('./routes/phase3');
 const phase4Router = require('./routes/phase4');
 const phase5Router = require('./routes/phase5');
 const crudRouter = require('./routes/crud');
+const extraRouter = require('./routes/extra');
 
 const app = express();
 
 // Parse JSON request bodies (needed from Phase 3 onward for POST/PUT).
 app.use(express.json());
+
+// One shared staff login. The browser shows its own username/password box and
+// then sends the login with every request. Tests switch it off.
+app.use((req, res, next) => {
+  if (process.env.AUTH_DISABLED === '1') return next();
+  const expected = 'Basic ' + Buffer.from(`${config.ADMIN_USER}:${config.ADMIN_PASSWORD}`).toString('base64');
+  if (req.headers.authorization === expected) return next();
+  return res.set('WWW-Authenticate', 'Basic realm="FirstGear"').status(401).send('Login required');
+});
 
 // Static frontend (HTML/CSS/vanilla JS) lives in /public.
 app.use(express.static(path.join(__dirname, 'public')));
@@ -35,6 +45,7 @@ app.use('/api', phase3Router);
 app.use('/api', phase4Router);
 app.use('/api', phase5Router);
 app.use('/api', crudRouter);
+app.use('/api', extraRouter);
 
 // Friendly 404 for unknown API paths.
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));

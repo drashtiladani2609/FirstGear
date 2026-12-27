@@ -15,6 +15,7 @@ const config = require('../config');
 const { getDb } = require('../db/database');
 const { todayStr, parseDate, toMinutes, formatINR } = require('../db/helpers');
 const { assertVehicleDocumentsValid } = require('../db/vehicleCompliance');
+const { createInvoice } = require('../db/billing');
 
 const router = express.Router();
 
@@ -331,12 +332,24 @@ router.post('/enquiries/:id/convert', handle((req, res) => {
     });
 
     db.prepare("UPDATE enquiries SET status = 'Converted' WHERE id = ?").run(enquiryId);
+
+    // Every new learner gets a course bill.
+    createInvoice(db, {
+      learnerId: info.lastInsertRowid,
+      courseId: course.id,
+      schoolPaise: course.base_fee_paise,
+      rtoPaise: course.govt_rto_fee_paise,
+    });
+    // ...and a licence record (Refresher learners already hold a licence).
+    if (course.code !== 'RF') {
+      db.prepare('INSERT INTO licence_records (learner_id) VALUES (?)').run(info.lastInsertRowid);
+    }
     const learner = getLearner(db, info.lastInsertRowid);
     const updatedEnquiry = getEnquiry(db, enquiryId);
     return {
       learner,
       enquiry: updatedEnquiry,
-      message: `${enquiry.full_name} converted to learner #${learner.id}; details were copied from the enquiry.`,
+      message: `${enquiry.full_name} converted to learner #${learner.id}; details copied and course bill created.`,
     };
   })();
 
@@ -381,6 +394,17 @@ router.post('/lessons', handle((req, res) => {
     }
     if (lessonType !== 'Extra' && learner.lessons_remaining <= 0) {
       fail(409, 'No course lessons remain for this learner', 'NO_LESSONS_REMAINING');
+    }
+
+    // Lessons already booked count against the lessons left.
+    if (lessonType !== 'Extra') {
+      const { n } = db.prepare(`
+        SELECT COUNT(*) AS n FROM lessons
+        WHERE learner_id = ? AND status = 'Scheduled' AND lesson_type <> 'Extra'
+      `).get(learnerId);
+      if (n >= learner.lessons_remaining) {
+        fail(409, `All ${learner.lessons_remaining} remaining lesson(s) are already booked`, 'NO_LESSONS_REMAINING');
+      }
     }
 
     const instructor = db.prepare('SELECT * FROM instructors WHERE id = ?').get(instructorId);
@@ -541,6 +565,11 @@ router.post('/lessons/:id/cancel', handle((req, res) => {
         WHERE id = ?
       `).run(lesson.learner_id);
       lessonConsumed = true;
+    }
+
+    // A late-cancelled extra lesson is still billed.
+    if (chargeable && lesson.lesson_type === 'Extra') {
+      createInvoice(db, { learnerId: lesson.learner_id, courseId: lesson.course_id, extraPaise: lesson.fee_paise });
     }
 
     const updatedLesson = getLesson(db, lessonId);

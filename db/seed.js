@@ -451,8 +451,6 @@ function seedDatabase(db) {
       { i: 6, course: 'C+L', issue: d(-220), fee: 10500, rto: 1200, extra: 0,   payments: [{ amt: 13590, method: 'UPI', when: d(-210) }] },
       { i: 8, course: 'TW',  issue: d(-140), fee: 3500,  rto: 0,    extra: 0,   payments: [{ amt: 3500, method: 'Cash', when: d(-138) }] },
       { i: 9, course: 'CL',  issue: d(-15),  fee: 7500,  rto: 0,    extra: 0,   payments: [{ amt: 4000, method: 'UPI',  when: now }] },
-      // Standalone EXTRA-lesson invoice for Aarav's ₹450 lesson.
-      { i: 0, course: 'CL',  issue: d(3),    fee: 0,     rto: 0,    extra: 450, payments: [] },
     ];
     for (const inv of invoiceRows) {
       const school = toPaise(inv.fee);

@@ -29,6 +29,13 @@ module.exports = {
   // Pune/India does not observe daylight saving time: fixed UTC+05:30.
   SCHOOL_UTC_OFFSET_MINUTES: 5 * 60 + 30,
 
+  // --- Login (change these with environment variables) ---
+  ADMIN_USER: process.env.ADMIN_USER || 'admin',
+  ADMIN_PASSWORD: process.env.ADMIN_PASSWORD || 'firstgear123',
+
+  // --- Mock test ---
+  MOCK_PASS_PERCENT: 70,
+
   // --- Server ---
   PORT: process.env.PORT || 3000,
 };

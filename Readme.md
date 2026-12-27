@@ -215,3 +215,14 @@ Before a lesson or RTO booking is saved, Insurance, PUC, and RC must each cover 
 - `node_modules/` is created by `npm install`.
 - `dist/` is created by `npm run build`.
 - `.gitignore` excludes runtime database files, dependencies, build output, and environment files.
+
+## Login
+
+The app asks for a username and password. Default: `admin` / `firstgear123`. Set `ADMIN_USER` and `ADMIN_PASSWORD` to change them. Use HTTPS if the app is put online.
+
+## Billing, licences and records
+
+- Converting an enquiry creates the course bill and, except for Refresher, a licence record.
+- An extra lesson is billed when it is completed or cancelled late.
+- Staff & Records tab: instructors, leave, fuel logs, mock tests (pass mark 70%), learner documents, licence entry and in-app notifications.
+- Notifications are shown in the app only. No SMS or WhatsApp is sent.

@@ -9,6 +9,7 @@ const { once } = require('node:events');
 
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'firstgear-payment-overview-'));
 process.env.DB_PATH = path.join(tempDir, 'firstgear.db');
+process.env.AUTH_DISABLED = '1';
 
 const app = require('../server');
 const { initDb, getDb } = require('../db/database');
@@ -152,7 +153,7 @@ test('payment, printing, RTO office, fine and dashboard regressions', async (t) 
   await t.test('RTO office is compulsory and is saved on a valid booking', async () => {
     const db = resetDb();
     const before = db.prepare('SELECT COUNT(*) AS n FROM rto_test_bookings').get().n;
-    const booking = { learner_id: 2, vehicle_id: 7, test_date: '2027-01-07' };
+    const booking = { learner_id: 2, vehicle_id: 7, test_date: addDaysStr(todayStr(), 12) };
     for (const rto_office of [undefined, '', '   ']) {
       const result = await request('POST', '/api/rto-bookings', { ...booking, rto_office });
       assert.equal(result.status, 400);
