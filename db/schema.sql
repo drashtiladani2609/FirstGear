@@ -358,3 +358,4 @@ CREATE INDEX IF NOT EXISTS idx_leaves_instructor  ON instructor_leaves(instructo
 CREATE INDEX IF NOT EXISTS idx_notifications_recipient ON notifications(recipient_type, recipient_id, is_read);
 CREATE INDEX IF NOT EXISTS idx_documents_learner  ON documents(learner_id);
 CREATE INDEX IF NOT EXISTS idx_mock_tests_learner ON mock_test_attempts(learner_id);
+CREATE INDEX IF NOT EXISTS idx_notes_learner ON lesson_progress_notes(learner_id);

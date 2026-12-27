@@ -116,7 +116,15 @@ router.get('/enquiries', (req, res) => {
 router.get('/learners', (req, res) => {
   res.json(getDb().prepare(`
     SELECT l.*, c.name AS course_name, c.code AS course_code,
-           i.name AS instructor_name, v.name AS vehicle_name
+           i.name AS instructor_name, v.name AS vehicle_name,
+           -- Review = average of every rating given to this learner
+           (SELECT ROUND(AVG(rating), 1) FROM (
+              SELECT learner_id, steering_rating AS rating FROM lesson_progress_notes
+              UNION ALL
+              SELECT learner_id, reverse_parking_rating FROM lesson_progress_notes
+              UNION ALL
+              SELECT learner_id, hill_start_rating FROM lesson_progress_notes
+           ) r WHERE r.learner_id = l.id) AS review
     FROM learners l
     JOIN courses c   ON c.id = l.course_id
     LEFT JOIN instructors i ON i.id = l.assigned_instructor_id
